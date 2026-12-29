@@ -1,0 +1,26 @@
+import { Controller, Get, Module } from '@nestjs/common';
+import { JwtModule } from '@nestjs/jwt';
+import { DataSource } from 'typeorm';
+import { AuthController, AuthGuard } from './auth/auth.js';
+import { BiayaController } from './biaya/biaya.js';
+import { opsiDb } from './database/data-source.js';
+import { UsersController } from './users/users.js';
+
+@Controller('health')
+class HealthController {
+  constructor(private db: DataSource) {}
+  @Get() async cek() { await this.db.query('SELECT 1'); return { ok: true }; }
+}
+
+@Module({
+  imports: [JwtModule.registerAsync({
+    useFactory: () => {
+      const secret = process.env.JWT_SECRET ?? '';
+      if (secret.length < 32) throw new Error('JWT_SECRET wajib diisi, minimal 32 karakter');
+      return { secret, signOptions: { expiresIn: '8h' } };
+    },
+  })],
+  controllers: [HealthController, AuthController, BiayaController, UsersController],
+  providers: [AuthGuard, { provide: DataSource, useFactory: () => new DataSource(opsiDb).initialize() }],
+})
+export class AppModule {}

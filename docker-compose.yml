@@ -1,0 +1,49 @@
+# Stack Portainer "biaya". Nama service sengaja diawali "biaya-" supaya tidak tertukar
+# dengan stack lain di server yang sama (mis. skrip backup yang mencari service "db").
+services:
+  biaya-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USERNAME:-biaya}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD wajib diisi}
+      POSTGRES_DB: ${DB_DATABASE:-biaya}
+    command: postgres -c shared_buffers=32MB -c max_connections=20 -c work_mem=4MB -c maintenance_work_mem=32MB
+    volumes:
+      - biaya-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB']
+      interval: 10s
+      retries: 10
+    mem_limit: 160m
+
+  biaya-api:
+    image: dashboard-biaya-be:${BE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      biaya-db:
+        condition: service_healthy
+    environment:
+      DB_HOST: biaya-db
+      DB_PORT: 5432
+      DB_USERNAME: ${DB_USERNAME:-biaya}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_DATABASE: ${DB_DATABASE:-biaya}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET wajib diisi}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      NODE_OPTIONS: --max-old-space-size=160
+    mem_limit: 256m
+
+  biaya-web:
+    image: dashboard-biaya-fe:${FE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      - biaya-api
+    ports:
+      # port 80 sudah dipakai aplikasi lain
+      - '${WEB_PORT:-8080}:80'
+    mem_limit: 48m
+
+volumes:
+  biaya-db-data:
