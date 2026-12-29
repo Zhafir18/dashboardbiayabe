@@ -15,11 +15,22 @@ Stack ini dibatasi sekitar 460 MB (database 160, API 256, web 48). Kalau sisa me
 
 ## Langkah
 
-1. Di laptop: `.\deploy\deploy.ps1 -Server user@IP-SERVER -Key C:\path\kunci.pem`
-   (frontend versi tersambung API harus sudah ada di folder `-FrontendPath`).
-2. Di Portainer: **Add stack** bernama `biaya`, tempel `docker-compose.yml`, isi variabel sesuai `deploy.env.example`.
-3. Buka port `8080` di firewall, lalu akses `http://IP-SERVER:8080`.
-4. Masuk sebagai admin, ganti password, lalu hapus `ADMIN_PASSWORD` dari variabel stack.
+1. **Di laptop** (Docker Desktop menyala), dari folder repo ini:
+   ```powershell
+   .\deploy\deploy.ps1 -Version 1.0.0 -Server user@IP-SERVER -Key C:\path\kunci.pem
+   ```
+   Membuat image backend dan frontend, mengirim ke server, lalu memuatnya.
+2. **Di Portainer:** Stacks > Add stack, nama `biaya`, tempel isi `docker-compose.yml`, isi variabel sesuai `deploy.env.example`
+   (`BE_TAG` dan `FE_TAG` = `1.0.0`), lalu Deploy.
+3. Buka port `8443` di firewall server / penyedia.
+4. Akses `https://IP-SERVER:8443`. Browser memperingatkan sertifikat karena self-signed: pilih *Lanjutkan*.
+5. Masuk sebagai admin, **ganti password**, lalu hapus `ADMIN_PASSWORD` dari variabel stack dan update stack.
+
+Kalau gagal: Portainer > Containers > lihat log `biaya-api` dan `biaya-web`.
+
+## Update versi
+
+Jalankan lagi `deploy.ps1` dengan nomor versi baru, backup dulu (`sudo biaya-backup`), lalu ganti `BE_TAG`/`FE_TAG` di stack.
 
 ## Backup harian
 
@@ -31,7 +42,20 @@ Salin `deploy/backup-db.sh` ke `/usr/local/bin/biaya-backup` di server (`chmod +
 
 Salin hasil backup ke luar server secara berkala.
 
-## Catatan keamanan
+## Keamanan (mengacu OWASP Top 10:2025)
 
-Akses lewat IP masih HTTP, jadi password dan data biaya terkirim tanpa enkripsi.
-Sebelum dipakai dengan data asli, sebaiknya pasang domain + HTTPS atau batasi akses (VPN / jaringan kantor).
+| Risiko | Yang sudah diterapkan |
+|---|---|
+| Broken Access Control | peran diperiksa di server; operator hanya mengubah transaksi sendiri |
+| Security Misconfiguration | header keamanan + CSP, versi server disembunyikan, container dibatasi, database tanpa port publik |
+| Software Supply Chain | versi dikunci di `package-lock.json`; jalankan `npm audit` sebelum update |
+| Cryptographic Failures | HTTPS, password di-hash bcrypt (cost 12) |
+| Injection | query berparameter, semua input divalidasi |
+| Authentication Failures | cookie HttpOnly/Secure/SameSite, password min. 12, batas percobaan login, logout mencabut sesi |
+| Logging | login, logout, dan perubahan data dicatat di log `biaya-api` (`[Audit]`) |
+
+**Yang belum:**
+- Sertifikat self-signed mengenkripsi, tetapi tidak membuktikan identitas server. Untuk pemakaian resmi, pakai domain + sertifikat tepercaya.
+- Belum ada 2FA.
+- Backup belum dienkripsi dan belum otomatis disalin ke luar server.
+- Belum pernah diuji penetrasi.

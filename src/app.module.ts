@@ -2,6 +2,7 @@ import { Controller, Get, Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { DataSource } from 'typeorm';
 import { AuthController, AuthGuard } from './auth/auth.js';
+import { UMUR_SESI_DETIK } from './common/keamanan.js';
 import { BiayaController } from './biaya/biaya.js';
 import { opsiDb } from './database/data-source.js';
 import { UsersController } from './users/users.js';
@@ -17,7 +18,7 @@ class HealthController {
     useFactory: () => {
       const secret = process.env.JWT_SECRET ?? '';
       if (secret.length < 32) throw new Error('JWT_SECRET wajib diisi, minimal 32 karakter');
-      return { secret, signOptions: { expiresIn: '8h' } };
+      return { secret, verifyOptions: { algorithms: ['HS256' as const] }, signOptions: { expiresIn: UMUR_SESI_DETIK, algorithm: 'HS256' as const } };
     },
   })],
   controllers: [HealthController, AuthController, BiayaController, UsersController],

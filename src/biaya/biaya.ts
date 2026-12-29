@@ -1,8 +1,9 @@
-import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, NotFoundException, Param, ParseIntPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, HttpCode, NotFoundException, Param, ParseIntPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { Type } from 'class-transformer';
 import { IsBoolean, IsInt, IsISO8601, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { DataSource } from 'typeorm';
 import { AuthGuard, HanyaAdmin, User } from '../auth/auth.js';
+import { audit } from '../common/keamanan.js';
 import { Akun, Pengguna, Pos, Transaksi } from '../database/entities.js';
 
 const TANGGAL = /^\d{4}-\d{2}-\d{2}$/;
@@ -18,7 +19,7 @@ class CariDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(12) bulan?: number;
   @IsOptional() @Type(() => Number) @IsInt() posId?: number;
   @IsOptional() @IsString() @MaxLength(100) q?: string;
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1) halaman?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100_000) halaman?: number;
 }
 class PosDto { @IsString() @MinLength(1) @MaxLength(100) nama: string; }
 class AkunDto {
@@ -57,32 +58,35 @@ export class BiayaController {
   }
 
   @Post('pos') @HanyaAdmin()
-  async buatPos(@Body() dto: PosDto) {
+  async buatPos(@Body() dto: PosDto, @User() u: Pengguna) {
     const repo = this.db.getRepository(Pos);
     if (await repo.existsBy({ nama: dto.nama })) throw new ConflictException('Nama pos sudah ada');
+    audit('pos-dibuat', { nama: dto.nama, oleh: u.id });
     return repo.save({ nama: dto.nama, urutan: (await repo.count()) + 1 });
   }
 
   @Post('akun') @HanyaAdmin()
-  async buatAkun(@Body() dto: AkunDto) {
+  async buatAkun(@Body() dto: AkunDto, @User() u: Pengguna) {
     if (!(await this.db.getRepository(Pos).existsBy({ id: dto.posId }))) throw new BadRequestException('Pos tidak ditemukan');
     const repo = this.db.getRepository(Akun);
     if (await repo.existsBy({ posId: dto.posId, nama: dto.nama })) throw new ConflictException('Anak pos sudah ada');
+    audit('akun-dibuat', { ...dto, oleh: u.id });
     return repo.save({ posId: dto.posId, nama: dto.nama });
   }
 
   @Patch('akun/:id') @HanyaAdmin()
-  async ubahAkun(@Param('id', ParseIntPipe) id: number, @Body() dto: UbahAkunDto) {
+  async ubahAkun(@Param('id', ParseIntPipe) id: number, @Body() dto: UbahAkunDto, @User() u: Pengguna) {
     const repo = this.db.getRepository(Akun);
     const a = await repo.findOneBy({ id });
     if (!a) throw new NotFoundException('Anak pos tidak ditemukan');
     if (dto.nama && dto.nama !== a.nama && (await repo.existsBy({ posId: a.posId, nama: dto.nama }))) throw new ConflictException('Anak pos sudah ada');
     await repo.save({ ...a, ...dto });
+    audit('akun-diubah', { id, ...dto, oleh: u.id });
     return { id };
   }
 
   @Get('transaksi')
-  async daftar(@Query() c: CariDto) {
+  async daftar(@Query() c: CariDto, @User() u: Pengguna) {
     const perHalaman = 25;
     const halaman = c.halaman ?? 1;
     const qb = this.trx.createQueryBuilder('t').innerJoinAndSelect('t.akun', 'a').innerJoinAndSelect('a.pos', 'p');
@@ -95,7 +99,7 @@ export class BiayaController {
       .skip((halaman - 1) * perHalaman).take(perHalaman).getManyAndCount();
     return {
       data: data.map((t) => ({ id: t.id, tanggal: t.tanggal, nominal: t.nominal, keterangan: t.keterangan,
-        akunId: t.akunId, akun: t.akun.nama, posId: t.akun.posId, pos: t.akun.pos.nama })),
+        akunId: t.akunId, akun: t.akun.nama, posId: t.akun.posId, pos: t.akun.pos.nama, bolehUbah: u.peran === 'admin' || t.dibuatOleh === u.id })),
       total, halaman, perHalaman, totalNominal: Number(jumlah!.total),
     };
   }
@@ -104,27 +108,37 @@ export class BiayaController {
     if (!(await this.db.getRepository(Akun).existsBy({ id, aktif: true }))) throw new BadRequestException('Anak pos tidak ditemukan atau nonaktif');
   }
 
+  /** operator hanya boleh mengubah/menghapus transaksi yang dia buat sendiri */
+  private async milik(id: number, u: Pengguna) {
+    const t = await this.trx.findOneBy({ id });
+    if (!t) throw new NotFoundException('Transaksi tidak ditemukan');
+    if (u.peran !== 'admin' && t.dibuatOleh !== u.id) throw new ForbiddenException('Hanya boleh mengubah transaksi buatan sendiri');
+    return t;
+  }
+
   @Post('transaksi')
   async buat(@Body() dto: TransaksiDto, @User() u: Pengguna) {
     await this.cekAkun(dto.akunId);
     const t = await this.trx.save({ ...dto, dibuatOleh: u.id });
+    audit('transaksi-dibuat', { id: t.id, nominal: dto.nominal, oleh: u.id });
     return { id: t.id };
   }
 
   @Patch('transaksi/:id')
   async ubah(@Param('id', ParseIntPipe) id: number, @Body() dto: TransaksiDto, @User() u: Pengguna) {
-    const t = await this.trx.findOneBy({ id });
-    if (!t) throw new NotFoundException('Transaksi tidak ditemukan');
+    const t = await this.milik(id, u);
     if (dto.akunId !== t.akunId) await this.cekAkun(dto.akunId);
+    const sebelum = { nominal: t.nominal, akunId: t.akunId, tanggal: t.tanggal };
     await this.trx.save({ ...t, ...dto, diubahOleh: u.id });
+    audit('transaksi-diubah', { id, sebelum, sesudah: dto, oleh: u.id });
     return { id };
   }
 
   @Delete('transaksi/:id') @HttpCode(204)
   async hapus(@Param('id', ParseIntPipe) id: number, @User() u: Pengguna) {
-    const t = await this.trx.findOneBy({ id });
-    if (!t) throw new NotFoundException('Transaksi tidak ditemukan');
+    await this.milik(id, u);
     await this.trx.update(id, { diubahOleh: u.id });
     await this.trx.softDelete(id);
+    audit('transaksi-dihapus', { id, oleh: u.id });
   }
 }

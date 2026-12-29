@@ -21,7 +21,7 @@ try {
   if ((await penggunaRepo.count()) === 0) {
     const username = process.env.ADMIN_USERNAME ?? 'admin';
     const password = process.env.ADMIN_PASSWORD ?? '';
-    if (password.length < 10) throw new Error('ADMIN_PASSWORD wajib diisi, minimal 10 karakter');
+    if (password.length < 12 || Buffer.byteLength(password) > 72) throw new Error('ADMIN_PASSWORD wajib diisi, 12-72 karakter');
     await penggunaRepo.save({ username, nama: 'Administrator', peran: 'admin', passwordHash: await bcrypt.hash(password, 12) });
     console.log(`[setup] akun admin "${username}" dibuat`);
   }

@@ -2,7 +2,7 @@
   Build image di laptop, kirim ke server, lalu muat di Docker server.
   Contoh:
     .\deploy\deploy.ps1 -Target backend -Server user@IP-SERVER -Key C:\path\kunci.pem
-    .\deploy\deploy.ps1 -Target frontend -FrontendPath ..\dashboardbiaya -Server ... -Key ...
+    .\deploy\deploy.ps1 -Target frontend -Server ... -Key ...
     .\deploy\deploy.ps1 -DryRun
   Server dan Key bisa juga lewat variabel lingkungan BIAYA_SERVER dan BIAYA_SSH_KEY.
 #>
@@ -11,7 +11,6 @@ param(
     [string]$Version = (Get-Date -Format 'yyyyMMdd-HHmm'),
     [string]$Server = $env:BIAYA_SERVER,
     [string]$Key = $env:BIAYA_SSH_KEY,
-    [string]$FrontendPath = '..\dashboardbiaya',
     [switch]$DryRun
 )
 $ErrorActionPreference = 'Stop'
@@ -33,7 +32,7 @@ if ($Target -ne 'frontend') {
 }
 if ($Target -ne 'backend') {
     $images += "dashboard-biaya-fe:$Version"
-    Run "Build frontend" { docker build -t "dashboard-biaya-fe:$Version" -f "$root\deploy\web.Dockerfile" --build-context "conf=$root\deploy" $FrontendPath }
+    Run "Build frontend" { docker build -t "dashboard-biaya-fe:$Version" "$root\frontend" }
 }
 
 $tar = Join-Path $env:TEMP "biaya-$Version.tar"

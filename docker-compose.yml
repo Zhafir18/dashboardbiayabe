@@ -15,6 +15,7 @@ services:
       test: ['CMD-SHELL', 'pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB']
       interval: 10s
       retries: 10
+    security_opt: ['no-new-privileges:true']
     mem_limit: 160m
 
   biaya-api:
@@ -33,6 +34,11 @@ services:
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       NODE_OPTIONS: --max-old-space-size=160
+    # pengerasan container: tanpa hak tambahan, sistem berkas hanya-baca
+    read_only: true
+    tmpfs: ['/tmp']
+    cap_drop: ['ALL']
+    security_opt: ['no-new-privileges:true']
     mem_limit: 256m
 
   biaya-web:
@@ -41,9 +47,13 @@ services:
     depends_on:
       - biaya-api
     ports:
-      # port 80 sudah dipakai aplikasi lain
-      - '${WEB_PORT:-8080}:80'
+      # HTTPS saja; port 80 sudah dipakai aplikasi lain
+      - '${WEB_PORT:-8443}:443'
+    volumes:
+      - biaya-certs:/etc/nginx/certs
+    security_opt: ['no-new-privileges:true']
     mem_limit: 48m
 
 volumes:
   biaya-db-data:
+  biaya-certs:

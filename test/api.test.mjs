@@ -4,18 +4,19 @@ import { execFileSync, spawn } from 'node:child_process';
 import { after, before, test } from 'node:test';
 
 const PORT = 3999;
-const env = { ...process.env, PORT: String(PORT), JWT_SECRET: 'x'.repeat(40), ADMIN_USERNAME: 'admin', ADMIN_PASSWORD: 'password-uji-123' };
+const env = { ...process.env, PORT: String(PORT), JWT_SECRET: 'x'.repeat(40), ADMIN_USERNAME: 'admin', ADMIN_PASSWORD: 'rahasia-uji-123456' };
 const URL_API = `http://127.0.0.1:${PORT}/api`;
 let server, admin, operator;
 
-async function api(method, path, body, token) {
+async function api(method, path, body, sesi, header = { 'x-requested-with': 'biaya' }) {
   const r = await fetch(URL_API + path, {
     method,
-    headers: { ...(body && { 'content-type': 'application/json' }), ...(token && { authorization: `Bearer ${token}` }) },
+    headers: { ...header, ...(body && { 'content-type': 'application/json' }), ...(sesi && { cookie: sesi }) },
     body: body && JSON.stringify(body),
   });
   const teks = await r.text();
-  return { status: r.status, data: teks ? JSON.parse(teks) : null };
+  const kuki = r.headers.get('set-cookie') ?? '';
+  return { status: r.status, data: teks ? JSON.parse(teks) : null, kuki, sesi: kuki.split(';')[0], header: r.headers };
 }
 
 before(async () => {
@@ -32,13 +33,17 @@ after(() => server?.kill());
 
 test('login dan proteksi', async () => {
   assert.equal((await api('GET', '/ringkasan')).status, 401);
-  assert.equal((await api('GET', '/transaksi', null, 'ngawur')).status, 401);
+  assert.equal((await api('GET', '/transaksi', null, 'biaya_sesi=ngawur')).status, 401);
   assert.equal((await api('POST', '/auth/login', { username: 'admin', password: 'salah' })).status, 401);
   const r = await api('POST', '/auth/login', { username: 'admin', password: env.ADMIN_PASSWORD });
   assert.equal(r.status, 200);
-  assert.equal(r.data.pengguna.peran, 'admin');
-  assert.equal(r.data.pengguna.passwordHash, undefined);
-  admin = r.data.token;
+  assert.equal(r.data.peran, 'admin');
+  assert.equal(r.data.passwordHash, undefined);
+  assert.equal(r.data.token, undefined, 'token tidak boleh bisa dibaca JavaScript');
+  for (const atribut of ['HttpOnly', 'Secure', 'SameSite=Strict', 'Path=/api']) assert.ok(r.kuki.includes(atribut), atribut);
+  assert.equal(r.header.get('x-powered-by'), null);
+  assert.equal(r.header.get('cache-control'), 'no-store');
+  admin = r.sesi;
 });
 
 test('master data awal: 11 pos, 36 anak pos', async () => {
@@ -85,9 +90,13 @@ test('input tidak valid ditolak', async () => {
 });
 
 test('operator: boleh input, tidak boleh kelola; pencabutan akses berlaku seketika', async () => {
-  const u = await api('POST', '/pengguna', { username: 'magang', nama: 'Magang', password: 'password-magang', peran: 'operator' }, admin);
+  const u = await api('POST', '/pengguna', { username: 'magang', nama: 'Magang', password: 'sandi-operator-99', peran: 'operator' }, admin);
   assert.equal(u.status, 201);
-  operator = (await api('POST', '/auth/login', { username: 'magang', password: 'password-magang' })).data.token;
+  operator = (await api('POST', '/auth/login', { username: 'magang', password: 'sandi-operator-99' })).sesi;
+  const milikAdmin = (await api('GET', '/transaksi', null, admin)).data.data.at(-1);
+  const ubah = { akunId: milikAdmin.akunId, tanggal: milikAdmin.tanggal, nominal: 5 };
+  assert.equal((await api('PATCH', `/transaksi/${milikAdmin.id}`, ubah, operator)).status, 403);
+  assert.equal((await api('DELETE', `/transaksi/${milikAdmin.id}`, null, operator)).status, 403);
   assert.equal((await api('POST', '/transaksi', { akunId: 1, tanggal: '2026-01-02', nominal: 1000 }, operator)).status, 201);
   assert.equal((await api('GET', '/pengguna', null, operator)).status, 403);
   assert.equal((await api('POST', '/pos', { nama: 'X' }, operator)).status, 403);
@@ -108,10 +117,18 @@ test('master data: tambah dan nonaktifkan', async () => {
 });
 
 test('ganti password membatalkan token lama; login salah berulang dibatasi', async () => {
-  const r = await api('POST', '/auth/ganti-password', { passwordLama: env.ADMIN_PASSWORD, passwordBaru: 'password-baru-456' }, admin);
+  assert.equal((await api('POST', '/auth/ganti-password', { passwordLama: env.ADMIN_PASSWORD, passwordBaru: 'admin-pendek-aja' }, admin)).status, 400);
+  const r = await api('POST', '/auth/ganti-password', { passwordLama: env.ADMIN_PASSWORD, passwordBaru: 'sandi-baru-456789' }, admin);
   assert.equal(r.status, 200);
   assert.equal((await api('GET', '/auth/saya', null, admin)).status, 401);
-  assert.equal((await api('GET', '/auth/saya', null, r.data.token)).status, 200);
+  assert.equal((await api('GET', '/auth/saya', null, r.sesi)).status, 200);
+  assert.equal((await api('POST', '/auth/logout', null, r.sesi)).status, 204);
+  assert.equal((await api('GET', '/auth/saya', null, r.sesi)).status, 401, 'token lama mati setelah logout');
   for (let i = 0; i < 5; i++) await api('POST', '/auth/login', { username: 'admin', password: 'salah' });
-  assert.equal((await api('POST', '/auth/login', { username: 'admin', password: 'password-baru-456' })).status, 429);
+  assert.equal((await api('POST', '/auth/login', { username: 'admin', password: 'sandi-baru-456789' })).status, 429);
+});
+
+test('CSRF: permintaan pengubah data tanpa header khusus ditolak', async () => {
+  assert.equal((await api('POST', '/auth/login', { username: 'x', password: 'y' }, null, {})).status, 403);
+  assert.equal((await api('DELETE', '/transaksi/1', null, admin, {})).status, 403);
 });

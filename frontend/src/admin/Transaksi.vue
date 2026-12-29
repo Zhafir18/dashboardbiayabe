@@ -1,0 +1,112 @@
+<script setup>
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { api } from '../api'
+import { bulan } from '../data'
+import Ikon from './Ikon.vue'
+import Laci from './Laci.vue'
+
+const sekarang = new Date()
+const filter = reactive({ tahun: sekarang.getFullYear(), bulan: sekarang.getMonth() + 1, posId: '', q: '' })
+const halaman = ref(1)
+const hasil = ref({ data: [], total: 0, totalNominal: 0, perHalaman: 25 })
+const pos = ref([])
+const galat = ref('')
+const form = ref(null)
+const hapus = ref(null)
+
+const rp = v => v.toLocaleString('id-ID')
+const tgl = v => new Date(v + 'T00:00:00').toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })
+const hariIni = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+const jumlahHalaman = computed(() => Math.max(1, Math.ceil(hasil.value.total / hasil.value.perHalaman)))
+const daftarTahun = Array.from({ length: 6 }, (_, i) => sekarang.getFullYear() + 1 - i)
+const anak = computed(() => pos.value.find(p => p.id === form.value?.posId)?.akun.filter(a => a.aktif || a.id === form.value.akunId) ?? [])
+
+let urutan = 0
+async function muat() {
+  const ini = ++urutan
+  const q = new URLSearchParams({ halaman: halaman.value })
+  for (const [k, v] of Object.entries(filter)) if (v) q.set(k, v)
+  try {
+    const r = await api('GET', `/transaksi?${q}`)
+    if (ini !== urutan) return // jawaban lama diabaikan
+    hasil.value = r
+    galat.value = ''
+    if (halaman.value > jumlahHalaman.value) halaman.value = jumlahHalaman.value
+  } catch (e) { galat.value = e.message }
+}
+watch(filter, () => (halaman.value === 1 ? muat() : (halaman.value = 1)))
+watch(halaman, muat)
+onMounted(async () => {
+  muat()
+  try { pos.value = await api('GET', '/pos') } catch (e) { galat.value = e.message }
+})
+
+const buka = t => (form.value = t
+  ? { id: t.id, tanggal: t.tanggal, posId: t.posId, akunId: t.akunId, nominal: rp(t.nominal), keterangan: t.keterangan }
+  : { tanggal: hariIni(), posId: '', akunId: '', nominal: '', keterangan: '' })
+const ketik = e => {
+  const angka = e.target.value.replace(/\D/g, '').slice(0, 13)
+  form.value.nominal = e.target.value = angka ? rp(Number(angka)) : ''
+}
+async function simpan() {
+  const { id, posId, nominal, ...isi } = form.value
+  await api(id ? 'PATCH' : 'POST', id ? `/transaksi/${id}` : '/transaksi', { ...isi, nominal: Number(nominal.replace(/\D/g, '')) })
+  muat()
+}
+async function buang() {
+  await api('DELETE', `/transaksi/${hapus.value.id}`)
+  muat()
+}
+</script>
+
+<template>
+  <header class="kepala">
+    <div><h1>Transaksi</h1><p class="redup">Catat pengeluaran; dashboard terhitung otomatis.</p></div>
+    <button type="button" class="tbl utama" @click="buka()"><Ikon n="plus" />Tambah transaksi</button>
+  </header>
+  <div class="saring">
+    <select v-model="filter.tahun" aria-label="Tahun"><option value="">Semua tahun</option><option v-for="t in daftarTahun" :key="t" :value="t">{{ t }}</option></select>
+    <select v-model="filter.bulan" aria-label="Bulan"><option value="">Semua bulan</option><option v-for="(b, i) in bulan" :key="b" :value="i + 1">{{ b }}</option></select>
+    <select v-model="filter.posId" aria-label="Pos biaya"><option value="">Semua pos biaya</option><option v-for="p in pos" :key="p.id" :value="p.id">{{ p.nama }}</option></select>
+    <input v-model.lazy="filter.q" type="search" aria-label="Cari" placeholder="Cari keterangan atau anak pos, lalu Enter" maxlength="100">
+  </div>
+  <p v-if="galat" class="galat" role="alert">{{ galat }}</p>
+  <div class="angka">
+    <div class="kartu"><p class="redup"><Ikon n="uang" :u="16" />Total sesuai filter</p><strong>Rp {{ rp(hasil.totalNominal) }}</strong></div>
+    <div class="kartu"><p class="redup"><Ikon n="daftar" :u="16" />Jumlah transaksi</p><strong>{{ rp(hasil.total) }}</strong></div>
+  </div>
+  <div class="kartu tabel">
+    <table>
+      <thead><tr><th>Tanggal</th><th>Pos biaya</th><th>Anak pos</th><th>Keterangan</th><th class="num">Nominal (Rp)</th><th>Aksi</th></tr></thead>
+      <tbody>
+        <tr v-for="t in hasil.data" :key="t.id">
+          <td class="rapat">{{ tgl(t.tanggal) }}</td><td>{{ t.pos }}</td><td>{{ t.akun }}</td><td class="redup">{{ t.keterangan }}</td>
+          <td class="num"><b>{{ rp(t.nominal) }}</b></td>
+          <td class="rapat">
+            <template v-if="t.bolehUbah">
+              <button type="button" class="tbl-ikon" aria-label="Ubah" title="Ubah" @click="buka(t)"><Ikon n="ubah" /></button>
+              <button type="button" class="tbl-ikon bahaya" aria-label="Hapus" title="Hapus" @click="hapus = t"><Ikon n="hapus" /></button>
+            </template>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <p v-if="!hasil.data.length" class="kosong">Belum ada transaksi untuk filter ini.</p>
+  </div>
+  <div v-if="jumlahHalaman > 1" class="halaman">
+    <button type="button" class="tbl" :disabled="halaman <= 1" @click="halaman--">Sebelumnya</button>
+    <span class="redup">Halaman {{ halaman }} dari {{ jumlahHalaman }}</span>
+    <button type="button" class="tbl" :disabled="halaman >= jumlahHalaman" @click="halaman++">Berikutnya</button>
+  </div>
+
+  <Laci v-if="form" :judul="form.id ? 'Ubah transaksi' : 'Tambah transaksi'" :kirim="simpan" @tutup="form = null">
+    <label>Tanggal<input v-model="form.tanggal" type="date" required></label>
+    <label>Pos biaya<select v-model="form.posId" required @change="form.akunId = ''"><option value="" disabled>Pilih pos</option><option v-for="p in pos" :key="p.id" :value="p.id">{{ p.nama }}</option></select></label>
+    <label>Anak pos<select v-model="form.akunId" required><option value="" disabled>Pilih anak pos</option><option v-for="a in anak" :key="a.id" :value="a.id">{{ a.nama }}</option></select></label>
+    <label>Nominal (Rp)<input :value="form.nominal" inputmode="numeric" required placeholder="contoh: 1.500.000" @input="ketik"></label>
+    <label>Keterangan (opsional)<input v-model="form.keterangan" maxlength="500" placeholder="contoh: BBM mobil operasional"></label>
+  </Laci>
+  <Laci v-if="hapus" judul="Hapus transaksi" aksi="Hapus" bahaya :kirim="buang" @tutup="hapus = null">
+    <p>Hapus transaksi <b>{{ hapus.akun }}</b> tanggal {{ tgl(hapus.tanggal) }} senilai <b>Rp {{ rp(hapus.nominal) }}</b>?</p>
+  </Laci>
+</template>
