@@ -65,6 +65,8 @@ const trenLalu = computed(() => tahun.includes(th.value - 1)
   ? bulan.map((_, i) => sum(transaksi.filter(r => cocok(r, { tahun: th.value - 1, bulan: i })))) : null)
 const trenDinas = computed(() => bulan.map((_, i) =>
   sum(transaksi.filter(r => cocok(r, { bulan: i, kategori: 'Perjalanan Dinas' })))))
+const trenAkun = computed(() => bulan.map((_, i) => sum(transaksi.filter(r =>
+  cocok(r, { bulan: i }) && r.kategori === rincian.value[0]?.kategori && r.akun === rincian.value[0]?.akun))))
 const totalDinas = computed(() => sum(data.value.filter(r => r.kategori === 'Perjalanan Dinas')))
 
 const dinasTersaring = computed(() => kat.value && kat.value !== 'Perjalanan Dinas')
@@ -132,8 +134,9 @@ const pilihBulan = i => (bln.value = bln.value === i ? -1 : i)
       </article>
       <article class="card kpi d">
         <h2>Akun terbesar <i class="chip"><PosIcon name="akun" /></i></h2>
-        <strong class="text">{{ rincian[0]?.akun }}</strong>
-        <small>{{ singkat(rincian[0]?.nilai || 0) }}</small>
+        <strong :title="penuh(rincian[0]?.nilai || 0)"><AnimNumber :value="rincian[0]?.nilai || 0" :format="singkat" /></strong>
+        <small>{{ rincian[0]?.nilai ? rincian[0].akun : 'Belum ada data' }}</small>
+        <Sparkline :values="trenAkun" />
       </article>
     </section>
 
