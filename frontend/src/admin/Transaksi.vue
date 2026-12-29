@@ -1,4 +1,5 @@
 <script setup>
+import Pilih from './Pilih.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { api } from '../api'
 import { bulan } from '../data'
@@ -51,6 +52,7 @@ const ketik = e => {
   form.value.nominal = e.target.value = angka ? rp(Number(angka)) : ''
 }
 async function simpan() {
+  if (!form.value.akunId) throw new Error('Pilih pos biaya dan anak pos dulu')
   const { id, posId, nominal, ...isi } = form.value
   await api(id ? 'PATCH' : 'POST', id ? `/transaksi/${id}` : '/transaksi', { ...isi, nominal: Number(nominal.replace(/\D/g, '')) })
   muat()
@@ -67,9 +69,9 @@ async function buang() {
     <button type="button" class="tbl utama" @click="buka()"><Ikon n="plus" />Tambah transaksi</button>
   </header>
   <div class="kartu saring">
-    <select v-model="filter.tahun" aria-label="Tahun"><option value="">Semua tahun</option><option v-for="t in daftarTahun" :key="t" :value="t">{{ t }}</option></select>
-    <select v-model="filter.bulan" aria-label="Bulan"><option value="">Semua bulan</option><option v-for="(b, i) in bulan" :key="b" :value="i + 1">{{ b }}</option></select>
-    <select v-model="filter.posId" aria-label="Pos biaya"><option value="">Semua pos biaya</option><option v-for="p in pos" :key="p.id" :value="p.id">{{ p.nama }}</option></select>
+    <Pilih v-model="filter.tahun" label="Tahun" sembunyi-label :options="[{ value: '', label: 'Semua tahun' }, ...daftarTahun.map(t => ({ value: t, label: String(t) }))]" />
+    <Pilih v-model="filter.bulan" label="Bulan" sembunyi-label :options="[{ value: '', label: 'Semua bulan' }, ...bulan.map((b, i) => ({ value: i + 1, label: b }))]" />
+    <Pilih v-model="filter.posId" class="lebar" label="Pos biaya" sembunyi-label :options="[{ value: '', label: 'Semua pos biaya' }, ...pos.map(p => ({ value: p.id, label: p.nama }))]" />
     <span class="medan"><Ikon n="cari" /><input v-model.lazy="filter.q" type="search" aria-label="Cari" placeholder="Cari keterangan atau anak pos, lalu Enter" maxlength="100"></span>
   </div>
   <p v-if="galat" class="galat" role="alert">{{ galat }}</p>
@@ -104,8 +106,8 @@ async function buang() {
 
   <Laci v-if="form" :judul="form.id ? 'Ubah transaksi' : 'Tambah transaksi'" :kirim="simpan" @tutup="form = null">
     <label>Tanggal<input v-model="form.tanggal" type="date" required></label>
-    <label>Pos biaya<select v-model="form.posId" required @change="form.akunId = ''"><option value="" disabled>Pilih pos</option><option v-for="p in pos" :key="p.id" :value="p.id">{{ p.nama }}</option></select></label>
-    <label>Anak pos<select v-model="form.akunId" required><option value="" disabled>Pilih anak pos</option><option v-for="a in anak" :key="a.id" :value="a.id">{{ a.nama }}</option></select></label>
+    <Pilih v-model="form.posId" label="Pos biaya" placeholder="Pilih pos" :options="pos.map(p => ({ value: p.id, label: p.nama }))" @ubah="form.akunId = ''" />
+    <Pilih v-model="form.akunId" label="Anak pos" :placeholder="form.posId ? 'Pilih anak pos' : 'Pilih pos biaya dulu'" :options="anak.map(a => ({ value: a.id, label: a.nama }))" />
     <label>Nominal (Rp)<input :value="form.nominal" inputmode="numeric" required placeholder="contoh: 1.500.000" @input="ketik"></label>
     <label>Keterangan (opsional)<input v-model="form.keterangan" maxlength="500" placeholder="contoh: BBM mobil operasional"></label>
   </Laci>

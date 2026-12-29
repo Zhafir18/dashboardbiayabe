@@ -1,4 +1,5 @@
 <script setup>
+import Pilih from './Pilih.vue'
 import { computed, onMounted, ref } from 'vue'
 import { api } from '../api'
 import PosIcon from '../components/PosIcon.vue'
@@ -62,6 +63,6 @@ async function simpan() {
   <Laci v-if="form" :judul="judul" :kirim="simpan" @tutup="form = null">
     <p v-if="form.induk" class="redup">Pos: {{ form.induk }}</p>
     <label>{{ form.jenis === 'pos' ? 'Nama pos biaya' : 'Nama anak pos' }}<input v-model="form.nama" required maxlength="100"></label>
-    <label v-if="form.jenis === 'ubah'">Status<select v-model="form.aktif"><option :value="true">Aktif</option><option :value="false">Nonaktif</option></select></label>
+    <Pilih v-if="form.jenis === 'ubah'" v-model="form.aktif" label="Status" :options="[{ value: true, label: 'Aktif' }, { value: false, label: 'Nonaktif' }]" />
   </Laci>
 </template>

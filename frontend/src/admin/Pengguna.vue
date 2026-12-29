@@ -1,4 +1,5 @@
 <script setup>
+import Pilih from './Pilih.vue'
 import { onMounted, ref } from 'vue'
 import { api } from '../api'
 import Ikon from './Ikon.vue'
@@ -52,7 +53,7 @@ async function simpan() {
     <label>Nama<input v-model="form.nama" required maxlength="100"></label>
     <label>Username<input v-model="form.username" required pattern="[a-z0-9._\-]{3,50}" :disabled="!!form.id" autocomplete="off" title="3-50 huruf kecil, angka, titik, garis"></label>
     <label>{{ form.id ? 'Password baru (kosongkan jika tidak diganti)' : 'Password' }}<input v-model="form.password" type="password" autocomplete="new-password" :required="!form.id" minlength="12" maxlength="72"></label>
-    <label>Peran<select v-model="form.peran"><option value="operator">Operator</option><option value="admin">Admin</option></select></label>
-    <label v-if="form.id">Status<select v-model="form.aktif"><option :value="true">Aktif</option><option :value="false">Nonaktif</option></select></label>
+    <Pilih v-model="form.peran" label="Peran" :options="[{ value: 'operator', label: 'Operator' }, { value: 'admin', label: 'Admin' }]" />
+    <Pilih v-if="form.id" v-model="form.aktif" label="Status" :options="[{ value: true, label: 'Aktif' }, { value: false, label: 'Nonaktif' }]" />
   </Laci>
 </template>

@@ -15,7 +15,7 @@
 .tbl-ikon:hover{background:var(--raised)}
 .tbl-ikon.bahaya{color:var(--danger)}
 
-.admin input,.admin select,.masuk input,.laci input,.laci select{font:inherit;color:var(--ink);background:var(--page);border:1px solid var(--line);border-radius:10px;padding:0 12px;height:44px;min-width:0;width:100%}
+.admin input,.masuk input,.laci input{font:inherit;color:var(--ink);background:var(--page);border:1px solid var(--line);border-radius:10px;padding:0 12px;height:44px;min-width:0;width:100%}
 .laci label,.masuk label{display:grid;gap:6px;font-size:13px}
 
 .medan{display:flex;align-items:center;gap:10px;height:48px;padding:0 6px 0 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--muted);transition:border-color .2s,box-shadow .2s}
@@ -63,8 +63,9 @@
 
 .admin .kepala{align-items:center}
 .saring{display:flex;flex-wrap:wrap;gap:12px}
-.saring select{flex:0 1 180px}
-.saring select:nth-of-type(3){flex-basis:260px}
+.saring{position:relative;z-index:5}
+.saring .pilih{flex:0 1 180px}
+.saring .pilih.lebar{flex-basis:260px}
 .saring input{flex:1 1 240px}
 .kartu{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
 .angka{display:flex;flex-wrap:wrap;gap:12px}
@@ -91,7 +92,7 @@
 .laci .galat{padding:8px 24px}
 .laci footer{display:flex;justify-content:flex-end;gap:10px;padding:16px 24px;border-top:1px solid var(--line)}
 @media (prefers-reduced-motion:no-preference){.laci[open]{animation:geser .28s ease-out}}
-@media (max-width:700px){.konten{padding:16px}.admin .tema{margin-top:8px}.saring select,.saring select:nth-of-type(3){flex:1 1 140px}}
+@media (max-width:700px){.konten{padding:16px}.admin .tema{margin-top:8px}.saring .pilih,.saring .pilih.lebar{flex:1 1 140px}}
 /* ponsel: menu jadi ringkas supaya isi halaman langsung terlihat */
 @media (max-width:700px){
 .admin{flex-direction:column;flex-wrap:nowrap}
@@ -171,3 +172,22 @@
 .tabel.rincian table{min-width:420px}
 .tabel.rincian .no{width:56px}
 @media (max-width:1000px){.induk-anak{grid-template-columns:minmax(0,1fr)}.daftar{max-height:280px;overflow:auto}}
+
+.pilih{position:relative;display:grid;gap:6px;min-width:0;text-align:left}
+.pilih .label{font-weight:600;font-size:13px}
+.pilih .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.pilih .pemicu{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;height:44px;padding:0 14px;border-radius:10px;background:var(--page);border:1px solid var(--line);color:var(--ink);text-align:left;transition:border-color .15s,box-shadow .15s}
+.pilih .pemicu span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pilih .pemicu:hover{border-color:var(--accent)}
+.pilih .pemicu.buka,.pilih .pemicu:focus-visible{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent);outline:none}
+.pilih .pemicu svg{flex:none;width:12px;fill:none;stroke:var(--accent);stroke-width:2;transition:transform .2s}
+.pilih .pemicu.buka svg{transform:rotate(180deg)}
+.pilih .pl-menu{position:absolute;top:calc(100% + 6px);left:0;min-width:100%;width:max-content;max-width:min(340px,calc(100vw - 48px));z-index:20;padding:6px;border-radius:12px;background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:0 18px 40px -14px #14225c73;animation:turun .15s ease-out}
+.pilih [role=listbox]{display:grid;gap:2px;max-height:264px;overflow:auto}
+.pilih [role=option]{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:9px 12px;border-radius:8px;text-align:left}
+.pilih [role=option]:hover,.pilih [role=option]:focus-visible{background:color-mix(in srgb,var(--accent) 12%,transparent);outline:none}
+.pilih [role=option][aria-selected=true]{background:linear-gradient(120deg,#2a55c4,#0f8f9e);color:#fff;font-weight:600}
+.pilih .pl-menu p{margin:0;padding:9px 12px}
+.pilih .pl-cari{display:flex;align-items:center;gap:8px;padding:0 10px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+.pilih .pl-cari input{border:0;background:none;height:38px;padding:0;outline:none;box-shadow:none}
+@keyframes turun{from{opacity:0;transform:translateY(-6px)}}
