@@ -70,7 +70,7 @@
 .angka{display:flex;flex-wrap:wrap;gap:12px}
 .angka .kartu{flex:1 1 200px}
 .angka p{display:flex;align-items:center;gap:8px;font-size:12px}
-.angka svg,.judul-pos svg{color:var(--accent)}
+.angka svg{color:var(--accent)}
 .angka strong{font-size:24px}
 .tabel{padding:0;overflow-x:auto}
 .tabel table{min-width:720px}
@@ -81,16 +81,6 @@
 .kosong{padding:32px;text-align:center;color:var(--muted)}
 .halaman{display:flex;gap:12px;align-items:center;justify-content:flex-end}
 
-.daftar-pos{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));align-items:start}
-.judul-pos{display:flex;align-items:center;gap:8px}
-.judul-pos svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.judul-pos h2{margin:0 auto 0 0;font-size:15px}
-.judul-pos span{font-size:12px;white-space:nowrap}
-.cip{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
-.cip button{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:5px 12px}
-.cip button:hover{border-color:var(--accent)}
-.cip .mati{opacity:.55;border-style:dashed}
-.tbl.putus{width:100%;border-style:dashed;color:var(--accent);font-weight:400}
 
 .laci{margin:0 0 0 auto;width:min(440px,100vw);max-width:100vw;height:100dvh;max-height:100dvh;padding:0;border:0;border-left:1px solid var(--line);background:var(--surface);color:var(--ink)}
 .laci::backdrop{background:#000a}
@@ -140,7 +130,7 @@
 .stat p{font-size:12px}
 .stat strong{font-size:22px;white-space:nowrap}
 .keping{width:44px;height:44px;flex:none;display:grid;place-content:center;border-radius:12px;color:var(--w);background:color-mix(in srgb,var(--w) 16%,transparent)}
-.angka .keping svg,.judul-pos .keping svg{color:var(--w)}
+.angka .keping svg{color:var(--w)}
 .tabel th{background:var(--raised);text-transform:uppercase;letter-spacing:.04em;font-size:11px}
 .tabel tbody tr{transition:background-color .15s}
 .tabel tbody tr:hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}
@@ -149,9 +139,6 @@
 .lencana.mati{--w:#64748b}
 .orang{display:flex;align-items:center;gap:10px}
 .orang .avatar{width:34px;height:34px;font-size:14px;background:var(--w);color:#fff}
-.daftar-pos .kartu{transition:transform .18s,border-color .18s}
-.daftar-pos .kartu:hover{transform:translateY(-3px);border-color:var(--accent)}
-.judul-pos{gap:12px}
 @media (prefers-reduced-motion:no-preference){
 @keyframes masukan{from{opacity:0;transform:translateY(12px)}}
 .kotak,.sambutan{animation:masukan .5s backwards}
@@ -169,3 +156,18 @@
 /* menu samping tetap di layar saat isi digulir, supaya akun dan tombol keluar selalu terlihat */
 @media (min-width:901px){.admin nav{position:sticky;top:0;align-self:flex-start;height:100vh;height:100dvh;overflow-y:auto}}
 .panel .merek .logo svg{color:#fff}
+
+.induk-anak{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:16px;align-items:start}
+.daftar{display:grid;gap:2px;padding:8px}
+.daftar button{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 10px;border-radius:10px;text-align:left;border:1px solid transparent}
+.daftar button:hover{background:var(--raised)}
+.daftar button[aria-current]{background:color-mix(in srgb,var(--accent) 10%,transparent);border-color:var(--accent);font-weight:600}
+.daftar span{flex:1;min-width:0}
+.daftar b{font-size:12px;min-width:28px;text-align:center;padding:2px 8px;border-radius:99px;background:var(--raised)}
+.daftar .keping{width:34px;height:34px;border-radius:9px}
+.daftar .keping svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.rincian .atas{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;padding:16px}
+.rincian h2{margin:0;font-size:17px}
+.tabel.rincian table{min-width:420px}
+.tabel.rincian .no{width:56px}
+@media (max-width:1000px){.induk-anak{grid-template-columns:minmax(0,1fr)}.daftar{max-height:280px;overflow:auto}}
