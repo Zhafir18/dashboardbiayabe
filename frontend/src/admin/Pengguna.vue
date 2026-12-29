@@ -39,8 +39,9 @@ async function simpan() {
       <thead><tr><th>Nama</th><th>Username</th><th>Peran</th><th>Status</th><th>Aksi</th></tr></thead>
       <tbody>
         <tr v-for="u in daftar" :key="u.id">
-          <td>{{ u.nama }}</td><td>{{ u.username }}</td><td>{{ u.peran === 'admin' ? 'Admin' : 'Operator' }}</td>
-          <td :class="u.aktif ? 'ok' : 'redup'">{{ u.aktif ? '● Aktif' : '○ Nonaktif' }}</td>
+          <td><span class="orang"><span class="avatar" :class="`w${u.id % 6}`" aria-hidden="true">{{ u.nama.charAt(0).toUpperCase() }}</span><b>{{ u.nama }}</b></span></td><td class="redup">{{ u.username }}</td>
+          <td><span class="lencana" :class="u.peran === 'admin' ? 'w4' : 'w1'">{{ u.peran === 'admin' ? 'Admin' : 'Operator' }}</span></td>
+          <td><span class="lencana" :class="u.aktif ? 'w2' : 'mati'">{{ u.aktif ? '● Aktif' : '○ Nonaktif' }}</span></td>
           <td><button type="button" class="tbl-ikon" aria-label="Ubah" title="Ubah" @click="buka(u)"><Ikon n="ubah" /></button></td>
         </tr>
       </tbody>

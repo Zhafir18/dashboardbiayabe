@@ -26,9 +26,10 @@ async function keluar() {
 <template>
   <div class="admin">
     <nav aria-label="Menu admin">
-      <div class="merek"><Ikon n="logo" :u="20" />Biaya Operasional</div>
+      <div class="merek"><span class="logo"><Ikon n="logo" :u="20" /></span><div>Biaya Operasional<small>Panel pengelolaan</small></div></div>
+      <p class="seksi">Menu</p>
       <a v-for="[id, nama, ik] in menu" :key="id" :href="`#/${id}`" class="menu" :aria-current="rute === id ? 'page' : undefined"><Ikon :n="ik" />{{ nama }}</a>
-      <a href="#/" class="menu aksen"><Ikon n="chart" />Lihat dashboard</a>
+      <a href="#/" class="menu"><Ikon n="chart" />Lihat dashboard</a>
       <button type="button" class="tbl tema" @click="gantiTema"><Ikon :n="gelap ? 'matahari' : 'bulan'" />{{ gelap ? 'Mode terang' : 'Mode gelap' }}</button>
       <div class="akun">
         <div class="siapa">
@@ -39,7 +40,7 @@ async function keluar() {
         <button type="button" class="tbl keluar" aria-label="Keluar" @click="keluar"><Ikon n="keluar" :u="16" />Keluar</button>
       </div>
     </nav>
-    <div class="konten"><component :is="halaman" /></div>
+    <div class="konten"><component :is="halaman" :key="rute" /></div>
 
     <Laci v-if="sandi" judul="Ganti password" :kirim="simpanSandi" @tutup="sandi = null">
       <label>Password lama<input v-model="sandi.passwordLama" type="password" autocomplete="current-password" required></label>

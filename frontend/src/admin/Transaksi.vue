@@ -17,6 +17,8 @@ const hapus = ref(null)
 const rp = v => v.toLocaleString('id-ID')
 const tgl = v => new Date(v + 'T00:00:00').toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })
 const hariIni = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+const warna = id => `w${id % 6}`
+const rataRata = computed(() => (hasil.value.total ? Math.round(hasil.value.totalNominal / hasil.value.total) : 0))
 const jumlahHalaman = computed(() => Math.max(1, Math.ceil(hasil.value.total / hasil.value.perHalaman)))
 const daftarTahun = Array.from({ length: 6 }, (_, i) => sekarang.getFullYear() + 1 - i)
 const anak = computed(() => pos.value.find(p => p.id === form.value?.posId)?.akun.filter(a => a.aktif || a.id === form.value.akunId) ?? [])
@@ -64,23 +66,24 @@ async function buang() {
     <div><h1>Transaksi</h1><p class="redup">Catat pengeluaran; dashboard terhitung otomatis.</p></div>
     <button type="button" class="tbl utama" @click="buka()"><Ikon n="plus" />Tambah transaksi</button>
   </header>
-  <div class="saring">
+  <div class="kartu saring">
     <select v-model="filter.tahun" aria-label="Tahun"><option value="">Semua tahun</option><option v-for="t in daftarTahun" :key="t" :value="t">{{ t }}</option></select>
     <select v-model="filter.bulan" aria-label="Bulan"><option value="">Semua bulan</option><option v-for="(b, i) in bulan" :key="b" :value="i + 1">{{ b }}</option></select>
     <select v-model="filter.posId" aria-label="Pos biaya"><option value="">Semua pos biaya</option><option v-for="p in pos" :key="p.id" :value="p.id">{{ p.nama }}</option></select>
-    <input v-model.lazy="filter.q" type="search" aria-label="Cari" placeholder="Cari keterangan atau anak pos, lalu Enter" maxlength="100">
+    <span class="medan"><Ikon n="cari" /><input v-model.lazy="filter.q" type="search" aria-label="Cari" placeholder="Cari keterangan atau anak pos, lalu Enter" maxlength="100"></span>
   </div>
   <p v-if="galat" class="galat" role="alert">{{ galat }}</p>
   <div class="angka">
-    <div class="kartu"><p class="redup"><Ikon n="uang" :u="16" />Total sesuai filter</p><strong>Rp {{ rp(hasil.totalNominal) }}</strong></div>
-    <div class="kartu"><p class="redup"><Ikon n="daftar" :u="16" />Jumlah transaksi</p><strong>{{ rp(hasil.total) }}</strong></div>
+    <div class="kartu stat w0"><i class="keping"><Ikon n="uang" :u="22" /></i><div><p class="redup">Total sesuai filter</p><strong>Rp {{ rp(hasil.totalNominal) }}</strong></div></div>
+    <div class="kartu stat w1"><i class="keping"><Ikon n="daftar" :u="22" /></i><div><p class="redup">Jumlah transaksi</p><strong>{{ rp(hasil.total) }}</strong></div></div>
+    <div class="kartu stat w2"><i class="keping"><Ikon n="rata" :u="22" /></i><div><p class="redup">Rata-rata per transaksi</p><strong>Rp {{ rp(rataRata) }}</strong></div></div>
   </div>
   <div class="kartu tabel">
     <table>
       <thead><tr><th>Tanggal</th><th>Pos biaya</th><th>Anak pos</th><th>Keterangan</th><th class="num">Nominal (Rp)</th><th>Aksi</th></tr></thead>
       <tbody>
         <tr v-for="t in hasil.data" :key="t.id">
-          <td class="rapat">{{ tgl(t.tanggal) }}</td><td>{{ t.pos }}</td><td>{{ t.akun }}</td><td class="redup">{{ t.keterangan }}</td>
+          <td class="rapat">{{ tgl(t.tanggal) }}</td><td><span class="lencana" :class="warna(t.posId)">{{ t.pos }}</span></td><td>{{ t.akun }}</td><td class="redup">{{ t.keterangan }}</td>
           <td class="num"><b>{{ rp(t.nominal) }}</b></td>
           <td class="rapat">
             <template v-if="t.bolehUbah">

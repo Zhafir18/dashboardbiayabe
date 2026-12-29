@@ -32,7 +32,7 @@ async function simpan() {
   <p v-if="galat" class="galat" role="alert">{{ galat }}</p>
   <div class="daftar-pos">
     <section v-for="p in pos" :key="p.id" class="kartu">
-      <div class="judul-pos"><PosIcon :name="p.nama" /><h2>{{ p.nama }}</h2><span class="redup">{{ p.akun.length }} anak</span></div>
+      <div class="judul-pos"><i class="keping" :class="`w${p.id % 6}`"><PosIcon :name="p.nama" /></i><h2>{{ p.nama }}</h2><span class="redup">{{ p.akun.length }} anak</span></div>
       <div class="cip">
         <button v-for="a in p.akun" :key="a.id" type="button" :class="{ mati: !a.aktif }" @click="form = { jenis: 'ubah', ...a }">{{ a.nama }}<template v-if="!a.aktif"> (nonaktif)</template></button>
       </div>
