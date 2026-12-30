@@ -23,7 +23,9 @@ Stack ini dibatasi sekitar 460 MB (database 160, API 256, web 48). Kalau sisa me
 2. **Di Portainer:** Stacks > Add stack, nama `biaya`, tempel isi `docker-compose.yml`, isi variabel sesuai `deploy.env.example`
    (`BE_TAG` dan `FE_TAG` = `1.0.0`), lalu Deploy.
 3. Buka port `8443` di firewall server / penyedia.
-4. Akses `https://IP-SERVER:8443`. Browser memperingatkan sertifikat karena self-signed: pilih *Lanjutkan*.
+4. Akses `http://IP-SERVER:8443`.
+
+**Sementara memakai HTTP:** password dan data tidak terenkripsi di jaringan. Untuk kembali ke HTTPS, isi `WEB_TARGET=443` dan `COOKIE_SECURE=true` di environment stack, lalu *Update the stack* (browser akan memperingatkan sertifikat self-signed).
 5. Masuk sebagai admin, **ganti password**, lalu hapus `ADMIN_PASSWORD` dari variabel stack dan update stack.
 
 Kalau gagal: Portainer > Containers > lihat log `biaya-api` dan `biaya-web`.
@@ -49,7 +51,7 @@ Salin hasil backup ke luar server secara berkala.
 | Broken Access Control | peran diperiksa di server; operator hanya mengubah transaksi sendiri |
 | Security Misconfiguration | header keamanan + CSP, versi server disembunyikan, container dibatasi, database tanpa port publik |
 | Software Supply Chain | versi dikunci di `package-lock.json`; jalankan `npm audit` sebelum update |
-| Cryptographic Failures | HTTPS, password di-hash bcrypt (cost 12) |
+| Cryptographic Failures | HTTPS (**sedang dimatikan sementara**), password di-hash bcrypt (cost 12) |
 | Injection | query berparameter, semua input divalidasi |
 | Authentication Failures | cookie HttpOnly/Secure/SameSite, password min. 12, batas percobaan login, logout mencabut sesi |
 | Logging | login, logout, dan perubahan data dicatat di log `biaya-api` (`[Audit]`) |

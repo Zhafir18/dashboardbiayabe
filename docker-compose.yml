@@ -33,6 +33,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET wajib diisi}
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      # harus false selama diakses lewat HTTP, kalau tidak login gagal
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
       NODE_OPTIONS: --max-old-space-size=160
     # pengerasan container: tanpa hak tambahan, sistem berkas hanya-baca
     read_only: true
@@ -47,8 +49,8 @@ services:
     depends_on:
       - biaya-api
     ports:
-      # HTTPS saja; port 80 sudah dipakai aplikasi lain
-      - '${WEB_PORT:-8443}:443'
+      # WEB_TARGET: 80 = HTTP, 443 = HTTPS (port 80 di server sudah dipakai aplikasi lain)
+      - '${WEB_PORT:-8443}:${WEB_TARGET:-80}'
     volumes:
       - biaya-certs:/etc/nginx/certs
     security_opt: ['no-new-privileges:true']
