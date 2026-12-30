@@ -1,6 +1,10 @@
-import { Column, CreateDateColumn, DeleteDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, Unique, UpdateDateColumn, type Relation } from 'typeorm';
+import { Column, CreateDateColumn, DeleteDateColumn, Entity, JoinColumn, ManyToOne, PrimaryColumn, PrimaryGeneratedColumn, Unique, UpdateDateColumn, type Relation } from 'typeorm';
 
 export type Peran = 'admin' | 'operator';
+export const KELOMPOK = ['transaksi', 'pos', 'anggaran', 'pengguna', 'akses'] as const;
+export type Kelompok = (typeof KELOMPOK)[number];
+/** bigint dibaca sebagai teks oleh driver; rupiah masih aman sebagai number */
+const angka = { to: (v: number) => v, from: (v: string) => Number(v) };
 
 @Entity('pengguna')
 export class Pengguna {
@@ -39,7 +43,7 @@ export class Transaksi {
   @ManyToOne(() => Akun, { onDelete: 'RESTRICT' }) @JoinColumn({ name: 'akunId' }) akun: Relation<Akun>;
   @Column({ type: 'date' }) tanggal: string;
   /** rupiah utuh */
-  @Column({ type: 'bigint', transformer: { to: (v: number) => v, from: (v: string) => Number(v) } }) nominal: number;
+  @Column({ type: 'bigint', transformer: angka }) nominal: number;
   @Column({ default: '' }) keterangan: string;
   @Column() dibuatOleh: number;
   @Column({ type: 'int', nullable: true }) diubahOleh: number | null;
@@ -47,4 +51,24 @@ export class Transaksi {
   @UpdateDateColumn({ type: 'timestamptz' }) diubahPada: Date;
   /** hapus lunak: data keuangan tidak benar-benar dibuang */
   @DeleteDateColumn({ type: 'timestamptz' }) dihapusPada: Date | null;
+}
+
+/** anggaran satu pos untuk satu tahun, rupiah utuh */
+@Entity('anggaran')
+export class Anggaran {
+  @PrimaryColumn() tahun: number;
+  @PrimaryColumn() posId: number;
+  @Column({ type: 'bigint', transformer: angka }) nominal: number;
+}
+
+/** jejak siapa mengubah apa; hanya ditambah, tidak pernah diubah */
+@Entity('riwayat')
+export class Riwayat {
+  @PrimaryGeneratedColumn() id: number;
+  @CreateDateColumn({ type: 'timestamptz' }) waktu: Date;
+  @Column() penggunaId: number;
+  @ManyToOne(() => Pengguna) @JoinColumn({ name: 'penggunaId' }) pengguna: Relation<Pengguna>;
+  @Column({ type: 'varchar' }) kelompok: Kelompok;
+  @Column() aksi: string;
+  @Column({ type: 'jsonb', default: {} }) data: object;
 }

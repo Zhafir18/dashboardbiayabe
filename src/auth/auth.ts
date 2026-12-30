@@ -5,6 +5,7 @@ import { IsString, MaxLength, MinLength } from 'class-validator';
 import bcrypt from 'bcryptjs';
 import type { Response } from 'express';
 import { DataSource } from 'typeorm';
+import { catat } from '../common/catat.js';
 import { audit, bacaCookie, cekPassword, NAMA_COOKIE, opsiCookie, UMUR_SESI_DETIK } from '../common/keamanan.js';
 import { Pengguna, type Peran } from '../database/entities.js';
 
@@ -79,7 +80,7 @@ export class AuthController {
     }
     gagal.delete(kunci);
     await this.mulaiSesi(user, res);
-    audit('login', { id: user.id, ip });
+    await catat(this.db.manager, user, 'akses', 'masuk', { ip });
     return publik(user);
   }
 
@@ -88,7 +89,7 @@ export class AuthController {
   async logout(@User() u: Pengguna, @Res({ passthrough: true }) res: Response) {
     await this.db.getRepository(Pengguna).update(u.id, { versiToken: u.versiToken + 1 });
     res.clearCookie(NAMA_COOKIE, opsiCookie());
-    audit('logout', { id: u.id });
+    await catat(this.db.manager, u, 'akses', 'keluar');
   }
 
   @Get('saya') @UseGuards(AuthGuard)
@@ -103,7 +104,7 @@ export class AuthController {
     u.versiToken += 1;
     await repo.update(u.id, { passwordHash: await bcrypt.hash(dto.passwordBaru, 12), versiToken: u.versiToken });
     await this.mulaiSesi(u, res);
-    audit('ganti-password', { id: u.id });
+    await catat(this.db.manager, u, 'akses', 'ganti-password');
     return publik(u);
   }
 }

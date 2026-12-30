@@ -1,17 +1,23 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { api, pengguna } from '../api'
 import { gelap, gantiTema } from '../tema'
 import Ikon from './Ikon.vue'
 import Laci from './Laci.vue'
 import Transaksi from './Transaksi.vue'
+import Anggaran from './Anggaran.vue'
 import Pos from './Pos.vue'
+import Riwayat from './Riwayat.vue'
 import Pengguna from './Pengguna.vue'
 
 const props = defineProps({ rute: String })
 const admin = computed(() => pengguna.value?.peran === 'admin')
-const menu = computed(() => [['transaksi', 'Transaksi', 'trx'], ...(admin.value ? [['pos', 'Pos biaya', 'pos'], ['pengguna', 'Pengguna', 'user']] : [])])
-const halaman = computed(() => (!admin.value ? Transaksi : { pos: Pos, pengguna: Pengguna }[props.rute] || Transaksi))
+const menu = computed(() => [['transaksi', 'Transaksi', 'trx'], ...(admin.value ? [['anggaran', 'Anggaran', 'sasaran'], ['pos', 'Pos biaya', 'pos'], ['riwayat', 'Riwayat', 'jam'], ['pengguna', 'Pengguna', 'user']] : [])])
+const halaman = computed(() => (!admin.value ? Transaksi : { anggaran: Anggaran, pos: Pos, riwayat: Riwayat, pengguna: Pengguna }[props.rute] || Transaksi))
+
+// di HP menu digeser ke samping; pastikan halaman yang dibuka terlihat
+const tautan = ref(null)
+onMounted(() => tautan.value.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' }))
 
 const sandi = ref(null)
 const bukaSandi = () => (sandi.value = { passwordLama: '', passwordBaru: '' })
@@ -28,8 +34,10 @@ async function keluar() {
     <nav aria-label="Menu admin">
       <div class="merek"><span class="logo"><Ikon n="logo" :u="20" /></span><div>Biaya Operasional<small>Panel pengelolaan</small></div></div>
       <p class="seksi">Menu</p>
-      <a v-for="[id, nama, ik] in menu" :key="id" :href="`#/${id}`" class="menu" :aria-current="rute === id ? 'page' : undefined"><Ikon :n="ik" />{{ nama }}</a>
-      <a href="#/" class="menu"><Ikon n="chart" />Lihat dashboard</a>
+      <div ref="tautan" class="tautan">
+        <a v-for="[id, nama, ik] in menu" :key="id" :href="`#/${id}`" class="menu" :aria-current="rute === id ? 'page' : undefined"><Ikon :n="ik" />{{ nama }}</a>
+        <a href="#/" class="menu"><Ikon n="chart" />Lihat dashboard</a>
+      </div>
       <button type="button" class="tbl tema" @click="gantiTema"><Ikon :n="gelap ? 'matahari' : 'bulan'" />{{ gelap ? 'Mode terang' : 'Mode gelap' }}</button>
       <div class="akun">
         <div class="siapa">

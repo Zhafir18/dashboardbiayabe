@@ -89,6 +89,68 @@ test('input tidak valid ditolak', async () => {
   assert.equal((await api('GET', '/transaksi?bulan=13', null, admin)).status, 400);
 });
 
+test('transaksi: urutan kolom', async () => {
+  const nominal = async (q) => (await api('GET', `/transaksi?${q}`, null, admin)).data.data.map((t) => t.nominal);
+  assert.deepEqual(await nominal('urut=nominal&arah=desc'), [3_000_000_000, 500_000]);
+  assert.deepEqual(await nominal('urut=nominal&arah=asc'), [500_000, 3_000_000_000]);
+  for (const urut of ['tanggal', 'pos', 'akun', 'keterangan']) assert.equal((await nominal(`urut=${urut}`)).length, 2);
+  assert.equal((await api('GET', '/transaksi?urut=dihapusPada', null, admin)).status, 400);
+});
+
+test('impor: periksa dulu, tandai yang sudah ada, simpan semua atau tidak sama sekali; ekspor sesuai filter', async () => {
+  const baris = [
+    { akunId: 1, tanggal: '2026-03-25', nominal: 500000, keterangan: '' }, // sudah ada
+    { akunId: 2, tanggal: '2024-05-01', nominal: 1000, keterangan: "O'Brien; DROP TABLE" },
+    { akunId: 2, tanggal: '2024-05-02', nominal: 2000 },
+  ];
+  const jumlah = async () => (await api('GET', '/transaksi', null, admin)).data.total;
+  const awal = await jumlah();
+  const cek = await api('POST', '/transaksi/impor', { baris, periksa: true }, admin);
+  assert.deepEqual([cek.status, cek.data], [200, { ganda: [0] }]);
+  assert.equal(await jumlah(), awal, 'periksa tidak boleh menyimpan');
+  assert.equal((await api('POST', '/transaksi/impor', { baris: [...baris, { akunId: 99999, tanggal: '2024-05-02', nominal: 1 }] }, admin)).status, 400);
+  assert.equal((await api('POST', '/transaksi/impor', { baris: [...baris, { akunId: 1, tanggal: '2024-02-30', nominal: 1 }] }, admin)).status, 400);
+  assert.equal((await api('POST', '/transaksi/impor', { baris: [] }, admin)).status, 400);
+  assert.equal(await jumlah(), awal);
+  assert.deepEqual((await api('POST', '/transaksi/impor', { baris: baris.slice(1) }, admin)).data, { jumlah: 2 });
+  assert.equal(await jumlah(), awal + 2);
+  const e = (await api('GET', '/transaksi/ekspor?tahun=2024&urut=tanggal&arah=asc', null, admin)).data;
+  assert.deepEqual(e, [
+    { tanggal: '2024-05-01', pos: 'Perjalanan Dinas', akun: 'Human Capital', keterangan: "O'Brien; DROP TABLE", nominal: 1000, oleh: 'Administrator' },
+    { tanggal: '2024-05-02', pos: 'Perjalanan Dinas', akun: 'Human Capital', keterangan: '', nominal: 2000, oleh: 'Administrator' },
+  ]);
+  const besar = Array.from({ length: 2000 }, (_, i) => ({ akunId: 3, tanggal: '2023-01-01', nominal: i + 1, keterangan: 'x'.repeat(200) }));
+  assert.equal((await api('POST', '/transaksi/impor', { baris: besar, periksa: true }, admin)).status, 200);
+  assert.equal((await api('POST', '/transaksi/impor', { baris: [...besar, besar[0]], periksa: true }, admin)).status, 400);
+});
+
+test('anggaran: simpan, bandingkan dengan realisasi, kosongkan', async () => {
+  const pos1 = async (tahun) => (await api('GET', `/anggaran?tahun=${tahun}`, null, admin)).data[0];
+  assert.deepEqual(await pos1(2026), { posId: 1, pos: 'Perjalanan Dinas', anggaran: 0, realisasi: 500000 });
+  assert.equal((await api('PUT', '/anggaran', { tahun: 2026, isi: [{ posId: 1, nominal: 2_000_000 }, { posId: 2, nominal: 5 }] }, admin)).status, 200);
+  assert.equal((await pos1(2026)).anggaran, 2_000_000);
+  assert.equal((await pos1(2025)).anggaran, 0);
+  await api('PUT', '/anggaran', { tahun: 2026, isi: [{ posId: 1, nominal: 3_000_000 }, { posId: 2, nominal: 0 }] }, admin);
+  const d = (await api('GET', '/anggaran?tahun=2026', null, admin)).data;
+  assert.deepEqual([d.length, d[0].anggaran, d[1].anggaran], [11, 3_000_000, 0]);
+  for (const isi of [[{ posId: 1, nominal: -1 }], [{ posId: 999, nominal: 1 }], [{ posId: 1, nominal: 1 }, { posId: 1, nominal: 2 }]])
+    assert.equal((await api('PUT', '/anggaran', { tahun: 2026, isi }, admin)).status, 400);
+  assert.equal((await api('GET', '/anggaran', null, admin)).status, 400);
+});
+
+test('riwayat: mencatat sebelum dan sesudah, tanpa password', async () => {
+  const r = (await api('GET', '/riwayat?kelompok=transaksi', null, admin)).data;
+  assert.deepEqual(r.data.slice(0, 2).map((x) => x.aksi), ['diekspor', 'diimpor']);
+  assert.equal(r.data[0].pengguna, 'Administrator');
+  assert.deepEqual(r.data[1].data, { jumlah: 2, nominal: 3000 });
+  const ubah = r.data.find((x) => x.aksi === 'diubah').data;
+  assert.deepEqual([ubah.sebelum.nominal, ubah.sesudah.nominal, ubah.sesudah.keterangan], [1500000, 700000, 'tiket 100%']);
+  const ang = (await api('GET', '/riwayat?kelompok=anggaran', null, admin)).data;
+  assert.equal(ang.total, 2);
+  assert.deepEqual(ang.data[0].data.perubahan[1], { pos: 'Transportasi dan Kendaraan', sebelum: 5, sesudah: 0 });
+  assert.equal((await api('GET', '/riwayat?kelompok=ngawur', null, admin)).status, 400);
+});
+
 test('operator: boleh input, tidak boleh kelola; pencabutan akses berlaku seketika', async () => {
   const u = await api('POST', '/pengguna', { username: 'magang', nama: 'Magang', password: 'sandi-operator-99', peran: 'operator' }, admin);
   assert.equal(u.status, 201);
@@ -100,10 +162,16 @@ test('operator: boleh input, tidak boleh kelola; pencabutan akses berlaku seketi
   assert.equal((await api('POST', '/transaksi', { akunId: 1, tanggal: '2026-01-02', nominal: 1000 }, operator)).status, 201);
   assert.equal((await api('GET', '/pengguna', null, operator)).status, 403);
   assert.equal((await api('POST', '/pos', { nama: 'X' }, operator)).status, 403);
+  assert.equal((await api('GET', '/riwayat', null, operator)).status, 403);
+  assert.equal((await api('GET', '/anggaran?tahun=2026', null, operator)).status, 403);
+  assert.equal((await api('PUT', '/anggaran', { tahun: 2026, isi: [] }, operator)).status, 403);
   const daftar = (await api('GET', '/pengguna', null, admin)).data;
   assert.ok(daftar.every((p) => p.passwordHash === undefined));
   await api('PATCH', `/pengguna/${u.data.id}`, { aktif: false }, admin);
   assert.equal((await api('GET', '/ringkasan', null, operator)).status, 401);
+  const jejak = JSON.stringify((await api('GET', '/riwayat?kelompok=pengguna', null, admin)).data.data);
+  assert.ok(jejak.includes('"username":"magang"') && jejak.includes('"aktif":false'));
+  assert.ok(!jejak.includes('sandi-operator'), 'password tidak boleh ikut tercatat');
 });
 
 test('master data: tambah dan nonaktifkan', async () => {

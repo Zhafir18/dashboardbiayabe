@@ -191,3 +191,45 @@
 .pilih .pl-cari{display:flex;align-items:center;gap:8px;padding:0 10px;margin-bottom:6px;border-bottom:1px solid var(--line)}
 .pilih .pl-cari input{border:0;background:none;height:38px;padding:0;outline:none;box-shadow:none}
 @keyframes turun{from{opacity:0;transform:translateY(-6px)}}
+
+/* ---- impor/ekspor, urutkan, anggaran, riwayat ---- */
+.aksi{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.aksi .pilih{width:130px}
+.berhasil{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;color:var(--ok);border:1px solid var(--ok);background:color-mix(in srgb,var(--ok) 10%,transparent)}
+.berhasil svg{flex:none}
+.urut{display:inline-flex;align-items:center;gap:6px;min-height:28px;font:inherit;font-weight:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit}
+.urut svg{width:8px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.urut path{opacity:.35}
+.urut:hover,[aria-sort] .urut{color:var(--accent)}
+[aria-sort=ascending] .urut .atas,[aria-sort=descending] .urut .bawah{opacity:1}
+.laci.lebar{width:min(860px,100vw)}
+.laci .centang{display:flex;align-items:center;gap:10px;min-height:32px}
+.laci .centang input{width:18px;height:18px;accent-color:var(--accent)}
+.berkas{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.laci .berkas .tbl{display:inline-flex;font-size:inherit;cursor:pointer}
+.berkas input{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.berkas .tbl:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.berkas .nama{overflow-wrap:anywhere}
+.hitungan{display:flex;flex-wrap:wrap;gap:8px}
+.tabel.pratinjau{flex:none}
+.tabel.pratinjau table{min-width:640px}
+.tabel small{display:block;font-size:12px}
+.tabel small.galat{padding:0}
+.tabel td.galat{font-size:inherit}
+.pratinjau .lewat td>b,.pratinjau .lewat td:nth-child(-n+3){opacity:.6}
+.pratinjau .sama{color:color-mix(in srgb,#f59e0b 60%,var(--ink))}
+.tabel.anggaran table{min-width:900px}
+.orang .keping{width:34px;height:34px;border-radius:9px}
+.orang .keping svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pakai{display:flex;align-items:center;gap:10px;font-size:13px;white-space:nowrap}
+.pakai i{width:110px;height:8px;flex:none;border-radius:99px;overflow:hidden;background:color-mix(in srgb,var(--w) 18%,transparent)}
+.pakai u{display:block;height:100%;border-radius:99px;background:var(--w)}
+.riwayat td{padding-top:10px;padding-bottom:10px;vertical-align:top}
+.riwayat .orang{white-space:nowrap}
+.riwayat summary{cursor:pointer;font-size:12px;color:var(--accent)}
+.tautan{display:grid;gap:8px}
+@media (max-width:700px){
+.tautan{display:flex;flex:1 1 100%;min-width:0;overflow-x:auto;scrollbar-width:none;padding-right:48px;mask-image:linear-gradient(90deg,#000 calc(100% - 48px),transparent)}
+.tautan .menu{flex:none}
+.laci footer{flex-wrap:wrap}
+}

@@ -9,6 +9,8 @@ import { AppModule } from './app.module.js';
 const app = await NestFactory.create<NestExpressApplication>(AppModule);
 app.disable('x-powered-by');
 app.use(pagarApi);
+// impor Excel bisa ratusan KB; selain itu nginx membatasi 64 KB
+app.useBodyParser('json', { limit: '1mb' });
 app.setGlobalPrefix('api');
 app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
 // frontend dan API satu alamat lewat nginx, jadi CORS hanya untuk pengembangan lokal

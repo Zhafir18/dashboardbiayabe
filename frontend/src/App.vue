@@ -11,7 +11,7 @@ const ubahRute = () => (rute.value = location.hash.slice(2))
 const dicek = ref(false)
 const siap = ref(false)
 const galat = ref('')
-const diAdmin = computed(() => ['transaksi', 'pos', 'pengguna'].includes(rute.value))
+const diAdmin = computed(() => ['transaksi', 'anggaran', 'pos', 'riwayat', 'pengguna'].includes(rute.value))
 
 onMounted(async () => {
   addEventListener('hashchange', ubahRute)

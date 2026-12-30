@@ -3,7 +3,8 @@ import { IsBoolean, IsIn, IsOptional, IsString, Matches, MaxLength, MinLength } 
 import bcrypt from 'bcryptjs';
 import { DataSource } from 'typeorm';
 import { AuthGuard, HanyaAdmin, User } from '../auth/auth.js';
-import { audit, cekPassword } from '../common/keamanan.js';
+import { catat } from '../common/catat.js';
+import { cekPassword } from '../common/keamanan.js';
 import { Pengguna, type Peran } from '../database/entities.js';
 
 class BuatPenggunaDto {
@@ -30,9 +31,12 @@ export class UsersController {
   async buat(@Body() { password, ...dto }: BuatPenggunaDto, @User() saya: Pengguna) {
     cekPassword(password, dto.username);
     if (await this.repo.existsBy({ username: dto.username })) throw new ConflictException('Username sudah dipakai');
-    const u = await this.repo.save({ ...dto, passwordHash: await bcrypt.hash(password, 12) });
-    audit('pengguna-dibuat', { id: u.id, peran: dto.peran, oleh: saya.id });
-    return { id: u.id };
+    const passwordHash = await bcrypt.hash(password, 12);
+    return this.db.transaction(async (m) => {
+      const u = await m.save(Pengguna, { ...dto, passwordHash });
+      await catat(m, saya, 'pengguna', 'dibuat', { id: u.id, ...dto });
+      return { id: u.id };
+    });
   }
 
   @Patch(':id')
@@ -42,8 +46,14 @@ export class UsersController {
     if (id === saya.id && (dto.aktif === false || dto.peran === 'operator')) throw new BadRequestException('Tidak bisa menonaktifkan atau menurunkan akun sendiri');
     if (password !== undefined) cekPassword(password, u.username);
     const cabut = password !== undefined || dto.peran !== undefined || dto.aktif !== undefined;
-    await this.repo.update(id, { ...dto, ...(password && { passwordHash: await bcrypt.hash(password, 12) }), ...(cabut && { versiToken: u.versiToken + 1 }) });
-    audit('pengguna-diubah', { id, ...dto, passwordDiganti: password !== undefined, oleh: saya.id });
+    const passwordHash = password && (await bcrypt.hash(password, 12));
+    const isi = { ...dto, ...(passwordHash && { passwordHash }), ...(cabut && { versiToken: u.versiToken + 1 }) };
+    if (!Object.keys(isi).length) return { id };
+    await this.db.transaction(async (m) => {
+      await m.update(Pengguna, id, isi);
+      const sebelum = { nama: u.nama, peran: u.peran, aktif: u.aktif };
+      await catat(m, saya, 'pengguna', 'diubah', { id, username: u.username, sebelum, sesudah: { ...sebelum, ...dto }, passwordDiganti: password !== undefined });
+    });
     return { id };
   }
 }

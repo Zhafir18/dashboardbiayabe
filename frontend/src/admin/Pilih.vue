@@ -41,7 +41,7 @@ function esc(e) {
   e.stopPropagation()
   tutup()
 }
-const blur = e => { if (!akar.value.contains(e.relatedTarget)) buka.value = false }
+const blur = e => { if (!akar.value?.contains(e.relatedTarget)) buka.value = false }
 </script>
 
 <template>

@@ -54,7 +54,7 @@ Salin hasil backup ke luar server secara berkala.
 | Cryptographic Failures | HTTPS (**sedang dimatikan sementara**), password di-hash bcrypt (cost 12) |
 | Injection | query berparameter, semua input divalidasi |
 | Authentication Failures | cookie HttpOnly/Secure/SameSite, password min. 12, batas percobaan login, logout mencabut sesi |
-| Logging | login, logout, dan perubahan data dicatat di log `biaya-api` (`[Audit]`) |
+| Logging | login, logout, dan perubahan data tersimpan di database (menu Riwayat); login gagal dan diblokir ada di log `biaya-api` (`[Audit]`) |
 
 **Yang belum:**
 - Sertifikat self-signed mengenkripsi, tetapi tidak membuktikan identitas server. Untuk pemakaian resmi, pakai domain + sertifikat tepercaya.
